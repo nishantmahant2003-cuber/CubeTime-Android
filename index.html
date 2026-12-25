@@ -23,6 +23,27 @@ button{transition:scale .15s}button:active{scale:.94}
 nav{transition:opacity .25s,visibility .25s}#app.hide nav{opacity:0}
 #modal:not([hidden]){animation:fade .2s}@keyframes fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+
+:root{--spring:linear(0,.22 8%,.63 18%,.93 28%,1.06 38%,1.08 46%,1.04 58%,1 72%,.995 85%,1)}
+#ind{transition:transform .45s var(--spring)}nav svg{transition:transform .4s var(--spring)}
+nav [aria-current] .on{animation:pick .4s var(--spring)}@keyframes pick{from{opacity:.3}}
+#time{transition:font-size .45s var(--spring),color .15s ease-in-out}
+#timer.stopped #time{animation:settle .45s var(--spring)}@keyframes settle{from{scale:1.08}}
+body,nav,.card,#modal>div{transition:background-color .35s ease-in-out,color .35s ease-in-out,opacity .25s,visibility .25s,scale .15s}
+.page.enter .card{animation:rise .4s var(--spring) backwards}@keyframes rise{from{opacity:0;translate:0 14px}}
+.page.enter .card:nth-child(2){animation-delay:30ms}.page.enter .card:nth-child(3){animation-delay:60ms}.page.enter .card:nth-child(4){animation-delay:90ms}.page.enter .card:nth-child(n+5){animation-delay:120ms}
+.page.enter .card svg,.page.enter .card canvas{animation:draw .8s .15s ease-in-out backwards}@keyframes draw{from{clip-path:inset(0 100% 0 0)}}
+@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+
+#head .bar{display:flex;align-items:center;background:var(--o0);border-radius:10px;height:38px;min-width:0}
+#head .chip{background:none;padding:0 10px 0 4px;gap:8px;min-height:0;height:38px}
+.chip i{width:30px;height:30px;flex:none;border-radius:8px;background:var(--o0);box-shadow:0 1px 5px #0002;display:grid;place-items:center}
+.chip i svg{width:18px;height:18px}#head svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pz{position:relative;display:flex;align-items:center;gap:5px;padding:0 12px 0 4px;font-weight:600;color:#365deb;white-space:nowrap}
+.pz svg{width:9px;height:15px}.pz select{position:absolute;inset:0;width:100%;opacity:0}
+#scr{font-weight:500;line-height:1.3;word-spacing:.05em}
+#foot .stats3{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;width:100%;text-align:center}
+#foot .stats3>div{display:flex;flex-direction:column;align-items:center;min-width:0}
 </style>
 <style>
 :root{--base:#f0f2fa;--dark:#000;--grey:#78797d;--ind:#e4e6ee;--o0:#fff;--o1:#f8f9fd;--acc:#5179f6;--a4:#dce4fd;--green:#2bc773;--orange:#ff8d49;--red:#fe5b5b;--yellow:#d9b800;--g1:#91b0ff;--g2:#365deb;--mono:"Recursive",ui-monospace,monospace;color-scheme:light}
@@ -1026,7 +1047,8 @@ function miniStats() {
     else h += row('AVG', av(c.current)) + row('REACHED', `${c.reached}/${c.full.length}`);
     return h;
   }
-  return row('AO5', av(currentAvg(a, 5))) + row('AO12', av(currentAvg(a, 12))) + row('AO100', av(currentAvg(a, 100)));
+  const m = mean(a.filter(o => o.p !== 2).map(val));
+  return row('AO5', av(currentAvg(a, 5))) + row('AO12', av(currentAvg(a, 12))) + row('AO100', av(currentAvg(a, 100))) + row('MEAN', m === null ? '-' : F(m));
 }
 function renderTimer() {
   const x = ses();
@@ -1038,9 +1060,9 @@ function renderTimer() {
   $('#app').classList.toggle('hide', busy || zen);
   $('#timer').className = (busy || zen ? 'hide ' : '') + mode;
   const playground = tool ? tool === 'scrambleOnly' : x.type === 'playground';
-  $('#head').innerHTML = `<button class="chip" data-a="${tool ? 'exitTool' : 'sessions'}">${chipLabel()}${tool ? ' ✕' : ''}</button>` +
-    (playground ? `<select id="pz" aria-label="Scramble type">${PUZZLES.map((p, i) => `<option value="${i}"${i === x.puzzle ? ' selected' : ''}>${p[0]}</option>`).join('')}</select>` : '') +
-    '<span class="sp"></span>' +
+  $('#head').innerHTML = `<div class="bar"><button class="chip" data-a="${tool ? 'exitTool' : 'sessions'}"><i><svg viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2"/></svg></i>${tool ? chipLabel() + ' ✕' : esc(x.name)}</button>` +
+    (playground ? `<label class="pz">${PUZZLES[x.puzzle][0]}<svg viewBox="0 0 10 16"><path d="M2 6l3-3 3 3M2 10l3 3 3-3"/></svg><select id="pz" aria-label="Scramble type">${PUZZLES.map((p, i) => `<option value="${i}"${i === x.puzzle ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label>` : '') +
+    '</div><span class="sp"></span>' +
     (locked ? '<button data-a="unlock" aria-label="Unlock scramble">🔒</button>' : '') +
     (S().zenBtn ? '<button data-a="zen" aria-label="Zen mode">☾</button>' : '') +
     (needsScramble() ? '<button data-a="next" aria-label="New scramble">↻</button>' : '');
@@ -1063,7 +1085,6 @@ function renderPen(typing, zenExit) {
   else if (mode === 'stopped') {
     if (typing) h += '<form class="row" id="typed"><input id="manual" inputmode="decimal" placeholder="0.00" aria-label="Time" size="8" autocomplete="off"><button class="ac">Enter</button></form>';
     if (last && (penBar || typing)) h += `<div class="row card" style="padding:6px"><button data-a="pen" data-v="1" style="color:var(--orange)"${last.p === 1 ? ' class="on"' : ''}>+2</button><button data-a="pen" data-v="2" class="red">DNF</button><button data-a="pen" data-v="0" style="color:var(--green)">OK</button><button data-a="delLast" aria-label="Delete">🗑</button></div>`;
-    else if (penBar === false && !typing && !tool && ses().type !== 'multiphase' && !zen) h += '<button data-a="manual" class="ac" aria-label="Add a time" style="box-shadow:none;background:none">＋</button>';
     if (zen) h += '<button data-a="zen">Exit zen</button>';
   }
   el.innerHTML = h;
@@ -1117,7 +1138,7 @@ const solveCard = s => `<button class="card solve${list.sel.has(s.id) ? ' sel' :
 const sessionHeader = () => `<p class="row" style="color:var(--grey);margin:-8px 0 12px">${esc(ses().name)} · ${ses().type === 'playground' ? 'Playground' : PUZZLES[ses().puzzle][0]}${ses().type === 'multiphase' ? ` · ${ses().phases} phases` : ''}</p>`;
 let shownCount = 300;
 function renderTimes() {
-  $('#main').innerHTML = `<div class="page"><div class="wrap"><div class="row"><h1 class="sp">Times</h1><button data-a="select">${list.select ? 'Cancel' : 'Select'}</button></div>${sessionHeader()}
+  $('#main').innerHTML = `<div class="page"><div class="wrap"><div class="row"><h1 class="sp">Times</h1>${ses().type !== 'multiphase' ? '<button data-a="manual">Add time</button>' : ''}<button data-a="select">${list.select ? 'Cancel' : 'Select'}</button></div>${sessionHeader()}
   <div class="row" style="margin-bottom:8px"><input id="q" type="search" placeholder="Search time or comment" aria-label="Search" class="sp" value="${esc(list.q)}">
   <button data-a="sortBy">By ${list.sort}</button><button data-a="order" aria-label="Sort direction">${list.asc ? '↑' : '↓'}</button></div>
   <div class="row" style="margin-bottom:12px"><button data-a="fpen" class="${list.pen ? 'on' : ''}">Has penalty</button><button data-a="fcom" class="${list.com ? 'on' : ''}">Has comment</button>
@@ -1381,15 +1402,17 @@ function render() {
   if (tab === 'more' && $('.page')?.dataset.tab === 'more') return;
   ({ times: renderTimes, stats: renderStats, sessions: renderSessions, more: renderMore })[tab]();
   $('.page').dataset.tab = tab; $('.page').scrollTop = y;
+  if (entering) { entering = false; const p = $('.page'); p.classList.add('enter'); setTimeout(() => p.classList.remove('enter'), 1100); }
 }
 const TABS = ['timer', 'times', 'stats', 'sessions', 'more'];
+let entering = false;
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function go(t) {
   if (mode === 'running') return;
   const dir = Math.sign(TABS.indexOf(t) - TABS.indexOf(tab));
   if (dir && motion()) requestAnimationFrame(() => $('#main').animate([{ opacity: 0, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }));
   if (mode === 'inspecting') cancelInspection();
-  tab = t; holding = false; penBar = false; shownCount = 300; list.select = false; list.sel.clear(); zen = false;
+  entering = t !== tab; tab = t; holding = false; penBar = false; shownCount = 300; list.select = false; list.sel.clear(); zen = false;
   if (t !== 'timer') $('#main').innerHTML = '';
   if (tool) { tool = null; last = null; shown = 0; rescramble(); }
   render();
@@ -1406,6 +1429,21 @@ function go(t) {
     nav.style.setProperty('--i', i);
   });
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
+}
+{ // drag a sheet down to dismiss it, as on iOS
+  const m = $('#modal'); let y0 = null, dy = 0, sheet = null, t0 = 0;
+  m.addEventListener('touchstart', e => { sheet = m.firstElementChild; y0 = sheet && sheet.scrollTop <= 0 && !e.target.closest('input,select,textarea') ? e.touches[0].clientY : null; dy = 0; t0 = e.timeStamp; }, { passive: true });
+  m.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (dy) { e.preventDefault(); sheet.style.translate = `0 ${dy}px`; }
+  }, { passive: false });
+  const end = e => {
+    if (y0 === null) return; y0 = null;
+    if (dy > 110 || (dy > 30 && dy / (e.timeStamp - t0) > .6)) sheet.animate([{ translate: `0 ${dy}px` }, { translate: '0 100%' }], { duration: 200, easing: 'ease-in' }).onfinish = () => actions.close();
+    else if (dy) { sheet.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' }); sheet.style.translate = ''; }
+  };
+  m.addEventListener('touchend', end); m.addEventListener('touchcancel', end);
 }
 const actions = {
   tab: d => go(d.v), sessions: () => go('sessions'), stats: () => go('stats'),
